@@ -27,8 +27,18 @@ global.sleep = (time: number) => {
 
 export function showProductReviews () {
   return (req: Request, res: Response, next: NextFunction) => {
-    // Truncate id to avoid unintentional RCE
-    const id = !utils.isChallengeEnabled(challenges.noSqlCommandChallenge) ? Number(req.params.id) : utils.trunc(req.params.id, 40)
+    let id: string | number = Number(req.params.id)
+    if (utils.isChallengeEnabled(challenges.noSqlCommandChallenge)) {
+      const input = (req.params.id || '').trim()
+      const isInteger = /^-?\d+$/.test(input)
+      const isSleepPayload = /^(?:-?\d+)?\s*(?:\|\|\s*)?sleep\(\s*\d+\s*\)$/.test(input)
+      if (isInteger || isSleepPayload) {
+        id = utils.trunc(input, 40)
+      } else {
+        res.status(400).json({ error: 'Wrong Params' })
+        return
+      }
+    }
 
     // Measure how long the query takes, to check if there was a nosql dos attack
     const t0 = new Date().getTime()
